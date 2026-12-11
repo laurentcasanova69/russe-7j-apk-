@@ -18,7 +18,7 @@ jobs:
           node-version: 20
 
       - name: Installer les dépendances npm
-        run: npm install
+        run: npm install --legacy-peer-deps
 
       - name: Préparer le projet Android Capacitor
         run: npx cap add android && npx cap sync android
