@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0f172a" />
+  <title>Russe 7J — Sens & Son</title>
+  <style>
+    :root {
+      --bg: #0f172a; --card: #1e293b; --accent: #38bdf8;
+      --accent-2: #a78bfa; --text: #f8fafc; --muted: #94a3b8; --success: #34d399;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0; background: var(--bg); color: var(--text);
+      padding: calc(16px + env(safe-area-inset-top)) 16px calc(24px + env(safe-area-inset-bottom));
+      max-width: 540px; margin-inline: auto;
+    }
+    h1 { font-size: 1.35rem; margin: 0 0 4px; }
+    .subtitle { color: var(--muted); font-size: .9rem; margin-bottom: 16px; }
+    .days { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 8px; margin-bottom: 16px; }
+    .day-btn { border: 1px solid #334155; background: var(--card); color: var(--text); padding: 10px 14px; border-radius: 12px; white-space: nowrap; font-weight: 600; font-size: .9rem; }
+    .day-btn.active { background: var(--accent); color: #0f172a; border-color: var(--accent); }
+    .card { background: var(--card); border-radius: 16px; padding: 18px; border: 1px solid #334155; margin-bottom: 14px; }
+    .cyrillic { font-size: 1.65rem; font-weight: 700; margin-bottom: 6px; }
+    .phonetic { color: var(--accent); font-size: 1.05rem; font-weight: 600; margin-bottom: 12px; }
+    .meaning-box { background: rgba(15,23,42,.65); border-left: 3px solid var(--accent-2); padding: 10px 12px; border-radius: 8px; margin-bottom: 12px; }
+    .logic { font-size: .92rem; color: #cbd5e1; line-height: 1.45; margin-bottom: 14px; }
+    .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+    button.action { background: #334155; color: var(--text); border: none; padding: 11px 14px; border-radius: 10px; font-size: .9rem; font-weight: 600; }
+    button.action.primary { background: var(--accent); color: #0f172a; }
+    button.action.audio-fr { background: var(--accent-2); color: #0f172a; }
+    .listen-mode { background: #172554; border: 1px solid #3b82f6; border-radius: 14px; padding: 14px; margin-top: 14px; }
+    .status { font-size: .85rem; color: var(--success); margin-top: 8px; min-height: 18px; }
+  </style>
+</head>
+<body>
+  <h1>Russe en 7 Jours : Sens &amp; Son</h1>
+  <div class="subtitle">Accent tonique, phonétique lisible &amp; double audio (RU / FR)</div>
+  <div class="days" id="daysBar"></div>
+  <div id="cardsContainer"></div>
+  <div class="listen-mode">
+    <strong>Mode Écoute Continue (Jour actif)</strong>
+    <p style="font-size:.85rem;color:#cbd5e1;margin:6px 0 10px;">Enchaîne la phrase russe puis sa traduction française à voix haute.</p>
+    <button class="action primary" id="playSequence">▶ Lancer la séquence du jour</button>
+    <button class="action" id="stopSequence">⏹ Stop</button>
+    <div class="status" id="statusText" aria-live="polite"></div>
+  </div>
+
+  <script>
+    const LESSONS = {
+      1: { title: "Jour 1 — L'accent tonique change le son", items: [
+        { ru:"Я не понимаю", phonetic:"Ya nié pa-ni-MA-you", fr:"Je ne comprends pas", logic:"La syllabe accentuée (MA) porte toute la force ; les 'o' non accentués glissent vers un 'a' court." },
+        { ru:"Говорите медленнее, пожалуйста", phonetic:"Ga-va-RI-tié MIÉD-lién-nié-yé, pa-JAL-sta", fr:"Parlez plus lentement, s'il vous plaît", logic:"Les deux premiers 'o' de 'говорите' n'ont pas l'accent et se prononcent 'ga-va'. Le rythme prime sur l'orthographe." }
+      ]},
+      2: { title:"Jour 2 — Pas de verbe 'être' au présent", items:[
+        { ru:"Это очень просто", phonetic:"É-ta Ó-tchién' pras-TÓ", fr:"C'est très simple", logic:"En russe, on juxtapose directement le sujet et l'adjectif/adverbe sans verbe 'être' au présent." },
+        { ru:"У меня есть вопрос", phonetic:"Ou mié-NIA YÉST' vap-RÓS", fr:"J'ai une question", logic:"Littéralement : 'Chez moi il y a une question'. C'est la structure standard pour exprimer la possession." }
+      ]},
+      3: { title:"Jour 3 — Mouvement vers vs Position fixe", items:[
+        { ru:"Я иду домой", phonetic:"Ya i-DOU da-MÓY", fr:"Je rentre à la maison", logic:"'Домой' exprime le déplacement vers la maison, alors que 'дома' (DO-ma) signifie être déjà sur place." },
+        { ru:"Где находится вокзал?", phonetic:"Gdié na-KHÓ-dit-sia vak-ZAL ?", fr:"Où se trouve la gare ?", logic:"'Где' (où) demande une position fixe. À ne pas confondre avec 'куда' (kou-DA : vers où)." }
+      ]},
+      4: { title:"Jour 4 — Le passé : accord en genre, pas en personne", items:[
+        { ru:"Он уже ушёл", phonetic:"On ou-JÉ ou-CHÓL", fr:"Il est déjà parti", logic:"Au passé, le verbe change selon le genre (-л masculin, -ла féminin, -ли pluriel), pas selon je/tu/il." },
+        { ru:"Она уже ушла", phonetic:"A-NA ou-JÉ ouch-LA", fr:"Elle est déjà partie", logic:"Même verbe au féminin (-ла) : la fin porte l'accent et modifie le rythme." }
+      ]},
+      5: { title:"Jour 5 — Demander et obtenir l'essentiel", items:[
+        { ru:"Сколько это стоит?", phonetic:"SKÓL'-ka É-ta STÓ-it ?", fr:"Combien ça coûte ?", logic:"Pas d'inversion sujet-verbe : seule l'intonation montante sur le mot clé marque la question." },
+        { ru:"Мне нужна помощь", phonetic:"Mnié nouj-NA PÓ-macht'", fr:"J'ai besoin d'aide", logic:"Littéralement : 'À moi est nécessaire une aide'. 'Нужна' s'accorde au féminin avec 'помощь'." }
+      ]},
+      6: { title:"Jour 6 — Le sens réel vs traduction mot-à-mot", items:[
+        { ru:"Ничего страшного", phonetic:"Ni-tchi-VÓ STRÁCH-na-va", fr:"Pas de souci / Rien de grave", logic:"Mot-à-mot : 'rien d'effrayant'. Dans la vie courante, c'est la formule réflexe pour dédramatiser." },
+        { ru:"Дело в том, что...", phonetic:"DIÉ-la v tom, chto...", fr:"Le fait est que... / En réalité...", logic:"Permet d'introduire une explication claire sans chercher des tournures complexes." }
+      ]},
+      7: { title:"Jour 7 — Assemblage rapide en situation", items:[
+        { ru:"Спасибо за помощь!", phonetic:"Spa-SI-ba za PÓ-macht'", fr:"Merci pour votre aide !", logic:"'За' + accusatif exprime le motif du remerciement." },
+        { ru:"Всё понятно, спасибо", phonetic:"Vsio pa-NIAT-na, spa-SI-ba", fr:"Tout est clair, merci", logic:"Le 'ё' se prononce toujours 'io' et porte toujours l'accent tonique du mot." }
+      ]}
+    };
+
+    let currentDay = 1;
+    let stopFlag = false;
+    const $ = (id) => document.getElementById(id);
+
+    function getNativeTTS() {
+      return window.Capacitor?.Plugins?.TextToSpeech || null;
+    }
+
+    async function speak(text, lang) {
+      const nativeTTS = getNativeTTS();
+      if (nativeTTS) {
+        try {
+          await nativeTTS.speak({ text, lang, rate: 0.88, pitch: 1.0, volume: 1.0 });
+          return;
+        } catch (e) { console.warn("TTS natif indisponible, essai navigateur :", e); }
+      }
+      return new Promise((resolve) => {
+        if (!("speechSynthesis" in window)) { resolve(); return; }
+        window.speechSynthesis.cancel();
+        const utter = new SpeechSynthesisUtterance(text);
+        utter.lang = lang; utter.rate = 0.88;
+        utter.onend = resolve; utter.onerror = resolve;
+        window.speechSynthesis.speak(utter);
+      });
+    }
+
+    async function stopSpeech() {
+      stopFlag = true;
+      const nativeTTS = getNativeTTS();
+      if (nativeTTS) { try { await nativeTTS.stop(); } catch (_) {} }
+      if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+      $("statusText").textContent = "Lecture arrêtée.";
+    }
+
+    async function playDaySequence() {
+      await stopSpeech();
+      stopFlag = false;
+      const status = $("statusText");
+      for (const item of LESSONS[currentDay].items) {
+        if (stopFlag) break;
+        status.textContent = `Russe : ${item.ru}`;
+        await speak(item.ru, "ru-RU");
+        if (stopFlag) break;
+        await new Promise(r => setTimeout(r, 450));
+        status.textContent = `Français : ${item.fr}`;
+        await speak(item.fr, "fr-FR");
+        if (stopFlag) break;
+        await new Promise(r => setTimeout(r, 650));
+      }
+      if (!stopFlag) status.textContent = "Séquence du jour terminée.";
+    }
+
+    function renderDays() {
+      const bar = $("daysBar"); bar.replaceChildren();
+      for (let d = 1; d <= 7; d++) {
+        const btn = document.createElement("button");
+        btn.className = "day-btn" + (d === currentDay ? " active" : "");
+        btn.textContent = `Jour ${d}`;
+        btn.setAttribute("aria-pressed", String(d === currentDay));
+        btn.addEventListener("click", async () => {
+          await stopSpeech(); currentDay = d; renderDays(); renderCards();
+        });
+        bar.appendChild(btn);
+      }
+    }
+
+    function renderCards() {
+      const container = $("cardsContainer");
+      const lesson = LESSONS[currentDay];
+      container.replaceChildren();
+      const heading = document.createElement("h2");
+      heading.style.cssText = "font-size:1rem;margin:0 0 10px;";
+      heading.textContent = lesson.title;
+      container.appendChild(heading);
+
+      lesson.items.forEach(item => {
+        const div = document.createElement("div"); div.className = "card";
+        const ru = document.createElement("div"); ru.className = "cyrillic"; ru.textContent = item.ru;
+        const ph = document.createElement("div"); ph.className = "phonetic"; ph.textContent = item.phonetic;
+        const meaning = document.createElement("div"); meaning.className = "meaning-box";
+        const meaningStrong = document.createElement("strong"); meaningStrong.textContent = "Traduction : ";
+        meaning.append(meaningStrong, document.createTextNode(item.fr));
+        const logic = document.createElement("div"); logic.className = "logic";
+        const logicStrong = document.createElement("strong"); logicStrong.textContent = "Déclic logique : ";
+        logic.append(logicStrong, document.createTextNode(item.logic));
+        const actions = document.createElement("div"); actions.className = "actions";
+        const ruBtn = document.createElement("button"); ruBtn.className = "action primary"; ruBtn.textContent = "🔊 Russe";
+        ruBtn.addEventListener("click", () => speak(item.ru, "ru-RU"));
+        const frBtn = document.createElement("button"); frBtn.className = "action audio-fr"; frBtn.textContent = "🔊 Traduction FR";
+        frBtn.addEventListener("click", () => speak(item.fr, "fr-FR"));
+        actions.append(ruBtn, frBtn); div.append(ru, ph, meaning, logic, actions); container.appendChild(div);
+      });
+    }
+
+    $("playSequence").addEventListener("click", playDaySequence);
+    $("stopSequence").addEventListener("click", stopSpeech);
+    renderDays(); renderCards();
+  </script>
+</body>
+</html>
